@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Parlamentino Salone 2026",
+  "version": "1.0",
+  "description": "Apre automaticamente la regia del salone all'avvio.",
+  "action": {
+    "default_popup": "popup.html"
+  },
+  "chrome_url_overrides": {
+    "newtab": "regia_salone_2026.html"
+  }
+}

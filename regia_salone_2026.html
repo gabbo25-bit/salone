@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <title>Regia Salone - Gestione Ingressi</title>
+    <style>
+        :root { --main: #2563eb; --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --error: #ef4444; }
+        body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
+        .panel { background: var(--card); padding: 30px; border-radius: 16px; width: 100%; max-width: 500px; box-shadow: 0 20px 50px rgba(0,0,0,0.5); text-align: center; }
+        .hidden { display: none; }
+        input { width: 100%; padding: 12px; margin: 10px 0; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: white; box-sizing: border-box; }
+        button { width: 100%; padding: 14px; border-radius: 8px; border: none; font-weight: bold; cursor: pointer; background: var(--main); color: white; margin-top: 10px; }
+        #timer-display { font-size: 4rem; font-weight: 800; color: #fbbf24; margin: 10px 0; font-family: monospace; }
+        .current-box { background: rgba(37, 99, 235, 0.1); padding: 15px; border-radius: 10px; margin-bottom: 20px; border: 1px solid var(--main); }
+        .queue-item { background: #0f172a; padding: 10px; margin: 5px 0; border-radius: 8px; display: flex; justify-content: space-between; font-size: 0.9rem; border-left: 3px solid var(--main); }
+    </style>
+</head>
+<body>
+
+<div id="auth-panel" class="panel">
+    <h1>🏛️ Regia Salone</h1>
+    <p>Accesso Rappresentanti</p>
+    <input type="text" id="username" placeholder="Tuo Nome">
+    <input type="password" id="password" placeholder="Password">
+    <button onclick="handleAuth()">ENTRA NELLA GESTIONE</button>
+    <button style="background:transparent; color:#64748b; font-size:0.7rem;" onclick="resetPasswordLogic()">Reset Password (Master)</button>
+</div>
+
+<div id="control-panel" class="panel hidden">
+    <h2>Regia: <span id="active-user" style="color:var(--main)"></span></h2>
+    
+    <div class="current-box">
+        <div id="timer-display">10:00</div>
+        <div id="cur-stud" style="font-size: 1.4rem; font-weight: bold;">Salone Libero</div>
+        <div id="cur-lock" style="color: #fbbf24; font-weight: bold;">Armadietto Assegnato: -</div>
+    </div>
+
+    <div style="text-align: left; background: #0f172a; padding: 15px; border-radius: 10px;">
+        <label style="font-size: 0.8rem; color: #94a3b8;">Prossimo Studente in Entrata:</label>
+        <input type="text" id="sName" placeholder="Nome Studente">
+        <input type="number" id="sLock" placeholder="N° Armadietto">
+        <button onclick="addStudent()" style="background:#334155;">METTI IN ATTESA</button>
+    </div>
+
+    <button onclick="startTurn()" style="background:#22c55e; font-size:1.2rem; margin-top:20px;">▶️ AUTORIZZA INGRESSO</button>
+    
+    <div id="queue-list" style="margin-top:20px; text-align:left;"></div>
+    <button onclick="location.reload()" style="background:var(--error); margin-top:30px; font-size:0.8rem;">LOGOUT</button>
+</div>
+
+<script>
+    const MASTER_PASSWORD = "SCUOLA2026";
+    let queue = []; let currentIndex = -1; let timer; let currentUser = "";
+
+    function handleAuth() {
+        const user = document.getElementById('username').value.trim().toLowerCase();
+        const pass = document.getElementById('password').value.trim();
+        if(!user || !pass) return alert("Inserisci credenziali");
+        let db = JSON.parse(localStorage.getItem('parlamentino_db') || "{}");
+        if(!db[user]) { db[user] = pass; localStorage.setItem('parlamentino_db', JSON.stringify(db)); }
+        else if(db[user] !== pass) return alert("Password errata");
+        
+        currentUser = user;
+        document.getElementById('auth-panel').classList.add('hidden');
+        document.getElementById('control-panel').classList.remove('hidden');
+        document.getElementById('active-user').innerText = user.toUpperCase();
+    }
+
+    function addStudent() {
+        const name = document.getElementById('sName').value.trim();
+        const lock = document.getElementById('sLock').value.trim();
+        if(!name || !lock) return alert("Dati mancanti");
+        queue.push({ name, lock });
+        updateUI();
+        document.getElementById('sName').value = ""; document.getElementById('sLock').value = "";
+    }
+
+    function updateUI() {
+        document.getElementById('queue-list').innerHTML = "<p style='font-size:0.8rem; color:#94a3b8;'>PROSSIMI ALL'INGRESSO:</p>" + 
+            queue.slice(currentIndex + 1).map(s => `<div class="queue-item"><span>${s.name}</span><span>Armadietto ${s.lock}</span></div>`).join('');
+    }
+
+    function startTurn() {
+        if (currentIndex + 1 >= queue.length) return alert("Nessuno studente in attesa");
+        currentIndex++;
+        const s = queue[currentIndex];
+        
+        // Messaggio focalizzato sulla permanenza nel salone
+        speak(`Ingresso autorizzato per ${s.name}. Puoi restare nel salone per dieci minuti. Utilizza l'armadietto numero ${s.lock}. Buon divertimento.`);
+
+        let timeLeft = 10 * 60;
+        clearInterval(timer);
+        timer = setInterval(() => {
+            timeLeft--;
+            let m = Math.floor(timeLeft/60); let sec = timeLeft%60;
+            let timeStr = `${m}:${sec < 10 ? '0' : ''}${sec}`;
+            
+            document.getElementById('timer-display').innerText = timeStr;
+            document.getElementById('cur-stud').innerText = s.name;
+            document.getElementById('cur-lock').innerText = "Armadietto Assegnato: " + s.lock;
+
+            localStorage.setItem('salone_status', JSON.stringify({
+                student: s.name, locker: s.lock, time: timeStr, rep: currentUser
+            }));
+
+            if(timeLeft <= 0) {
+                clearInterval(timer);
+                speak(`Tempo di permanenza scaduto per lo studente ${s.name}. Per favore, svuota l'armadietto ${s.lock} ed esci dal salone.`);
+            }
+        }, 1000);
+        updateUI();
+    }
+
+    function resetPasswordLogic() {
+        const m = prompt("Master Password:");
+        if(m !== MASTER_PASSWORD) return alert("Errata");
+        const u = prompt("Nome utente da resettare:").toLowerCase();
+        let db = JSON.parse(localStorage.getItem('parlamentino_db') || "{}");
+        if(db[u]) {
+            const p = prompt("Nuova password:");
+            db[u] = p; localStorage.setItem('parlamentino_db', JSON.stringify(db));
+            alert("Password aggiornata!");
+        }
+    }
+
+    function speak(t) {
+        const msg = new SpeechSynthesisUtterance(t);
+        msg.lang = 'it-IT';
+        msg.rate = 0.9;
+        window.speechSynthesis.speak(msg);
+    }
+</script>
+</body>
+</html>

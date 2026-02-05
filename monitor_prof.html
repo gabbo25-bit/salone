@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <title>Monitor Salone - Visualizzazione Pubblica</title>
+    <style>
+        body { font-family: sans-serif; background: #f1f5f9; color: #0f172a; margin: 0; padding: 40px; text-align: center; transition: background 0.5s; }
+        .card { background: white; border-radius: 30px; padding: 60px; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.1); max-width: 1000px; margin: auto; }
+        .timer { font-size: 15rem; font-weight: 900; color: #1e293b; margin: 0; line-height: 1; font-variant-numeric: tabular-nums; }
+        .student-name { font-size: 5rem; color: #2563eb; font-weight: bold; margin-bottom: 10px; text-transform: uppercase; }
+        .locker-info { font-size: 3rem; background: #fbbf24; display: inline-block; padding: 10px 40px; border-radius: 15px; font-weight: bold; margin-top: 20px; }
+        .status-label { font-size: 1.5rem; color: #64748b; font-weight: bold; letter-spacing: 2px; margin-bottom: 10px; }
+        .footer { margin-top: 50px; font-size: 1.2rem; color: #94a3b8; border-top: 2px solid #f1f5f9; padding-top: 20px; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <div class="status-label">STUDENTE ATTUALMENTE NEL SALONE:</div>
+        <div class="student-name" id="name">SALONE LIBERO</div>
+        <div class="timer" id="timer">10:00</div>
+        <div class="locker-info">📦 ARMADIETTO: <span id="locker">-</span></div>
+        <div class="footer">Responsabile Ingresso: <span id="rep">-</span></div>
+    </div>
+
+    <script>
+        setInterval(() => {
+            const data = JSON.parse(localStorage.getItem('salone_status') || '{"student":"Libero","locker":"-","time":"10:00","rep":"-"}');
+            document.getElementById('name').innerText = data.student;
+            document.getElementById('timer').innerText = data.time;
+            document.getElementById('locker').innerText = data.locker;
+            document.getElementById('rep').innerText = data.rep;
+            
+            // Segnale visivo di fine tempo
+            if(data.time === "00:00") {
+                document.body.style.background = "#ef4444";
+                document.querySelector('.card').style.transform = "scale(1.02)";
+            } else {
+                document.body.style.background = "#f1f5f9";
+                document.querySelector('.card').style.transform = "scale(1)";
+            }
+        }, 500);
+    </script>
+</body>
+</html>
